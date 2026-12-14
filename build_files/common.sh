@@ -7,11 +7,14 @@ set -xeuo pipefail
 # Bazzite's tooling (ujust, brh rebase helpers) reads image-info.json. Point it
 # at this image, but keep "base-image-name" (kinoite) so Bazzite's KDE-specific
 # branches keep working.
+# Plain Fedora bases (the server images) don't have this file.
 IMAGE_INFO=/usr/share/ublue-os/image-info.json
-IMAGE_REF="ostree-image-signed:docker://ghcr.io/${IMAGE_VENDOR}/${IMAGE_NAME}"
-info=$(jq --arg name "${IMAGE_NAME}" --arg vendor "${IMAGE_VENDOR}" --arg ref "${IMAGE_REF}" \
-	'."image-name" = $name | ."image-vendor" = $vendor | ."image-ref" = $ref' "${IMAGE_INFO}")
-printf '%s\n' "${info}" >"${IMAGE_INFO}"
+if [[ -f "${IMAGE_INFO}" ]]; then
+	IMAGE_REF="ostree-image-signed:docker://ghcr.io/${IMAGE_VENDOR}/${IMAGE_NAME}"
+	info=$(jq --arg name "${IMAGE_NAME}" --arg vendor "${IMAGE_VENDOR}" --arg ref "${IMAGE_REF}" \
+		'."image-name" = $name | ."image-vendor" = $vendor | ."image-ref" = $ref' "${IMAGE_INFO}")
+	printf '%s\n' "${info}" >"${IMAGE_INFO}"
+fi
 
 # --- Signature policy -------------------------------------------------------
 # Only once a cosign key exists (keys/cosign.pub) and the image is published
@@ -22,6 +25,20 @@ if [[ -f /ctx/keys/cosign.pub && "${IMAGE_VENDOR}" != "localhost" ]]; then
 	install -Dm0644 /ctx/keys/cosign.pub "${KEY}"
 
 	POLICY=/etc/containers/policy.json
+	# Fedora bases ship only /usr/share/containers/policy.json, whose default accepts any
+	# image. ostree-ext refuses ostree-image-signed pulls under such a default, so start
+	# from it and make it Universal Blue's shape: reject by default, accept anything per
+	# transport (so podman/quadlet pulls keep working), and require our signature below.
+	# Bazzite's /etc policy already has that shape and is left as it is.
+	if [[ ! -f "${POLICY}" ]]; then
+		jq '
+			if (.default | map(.type) | index("reject")) then . else
+				.default = [{"type": "reject"}]
+				| reduce ("docker", "docker-daemon", "atomic", "containers-storage", "dir",
+					"oci", "oci-archive", "docker-archive", "tarball") as $t
+					(.; .transports[$t][""] //= [{"type": "insecureAcceptAnything"}])
+			end' /usr/share/containers/policy.json >"${POLICY}"
+	fi
 	policy=$(jq --arg scope "${SCOPE}" --arg key "${KEY}" \
 		'.transports.docker[$scope] = [{"type": "sigstoreSigned", "keyPath": $key, "signedIdentity": {"type": "matchRepository"}}]' \
 		"${POLICY}")
