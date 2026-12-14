@@ -42,7 +42,8 @@ jobs:
   build_push:
     name: Build and push ${{ matrix.name }}
     needs: matrix
-    runs-on: ubuntu-26.04
+    # images.json "runner" picks the runner (e.g. ubuntu-26.04-arm for aarch64 images)
+    runs-on: ${{ matrix.runner || 'ubuntu-26.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -95,6 +96,9 @@ jobs:
           echo "IMAGE_REGISTRY=${IMAGE_REGISTRY,,}" >> "$GITHUB_ENV"
           echo "IMAGE_NAME=${IMAGE_NAME,,}" >> "$GITHUB_ENV"
 
+      - name: Disk space before build
+        run: df -h / /mnt 2>/dev/null || df -h /
+
       # This actually builds the container image
       - name: Build Image
         id: build-image
@@ -124,6 +128,9 @@ jobs:
           just rechunk \
             "${IMAGE_NAME}" \
             "${DEFAULT_TAG}"
+
+      - name: Disk space after rechunk
+        run: df -h / /mnt 2>/dev/null || df -h /
 
       - name: Generate Build Tags
         id: gen-build-tags

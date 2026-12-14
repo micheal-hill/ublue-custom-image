@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Temperature-controlled Raspberry Pi 5 fan, for kernels booted with the upstream DT,
+# which has no pwm-fan node. Copies the Pi firmware DT's fan setup:
+#   RP1 PWM channel 3 (GPIO45), period 41566 ns, inverted polarity (pin low = full speed)
+#   trips 50 / 60 / 67.5 / 75 C, 5 C hysteresis -> speed 75 / 125 / 175 / 250 of 255; off below 50 C
+# Fail-safe: when the channel is disabled, the pin idles low and the fan runs at full speed.
+# "pi5-fan stop" does that; the service runs it after every stop, including crashes.
+set -u
+
+PERIOD=41566
+TRIPS=(50000 60000 67500 75000)   # millidegrees C
+SPEEDS=(0 75 125 175 250)         # out of 255, for 0..4 trips reached
+HYST=5000
+INTERVAL=${PI5_FAN_INTERVAL:-5}
+
+find_chip() {
+  local c
+  for c in /sys/class/pwm/pwmchip*; do
+    [[ $(readlink -f "$c/device") == */1f0009c000.pwm ]] && { echo "$c"; return 0; }
+  done
+  return 1
+}
+
+if [[ ${1:-} == stop ]]; then
+  chip=$(find_chip) && [[ -e $chip/pwm3/enable ]] && echo 0 > "$chip/pwm3/enable"
+  exit 0
+fi
+
+chip=
+for _ in $(seq 60); do chip=$(find_chip) && break; sleep 1; done
+[[ -n $chip ]] || { echo "RP1 PWM (1f0009c000.pwm) not found"; exit 1; }
+zone=
+for z in /sys/class/thermal/thermal_zone*; do
+  [[ $(<"$z/type") == cpu-thermal ]] && zone=$z/temp
+done
+[[ -n $zone ]] || { echo "cpu-thermal zone not found"; exit 1; }
+
+pwm=$chip/pwm3
+[[ -d $pwm ]] || echo 3 > "$chip/export"
+for _ in $(seq 20); do [[ -w $pwm/enable ]] && break; sleep 0.1; done
+echo 0 > "$pwm/enable"
+echo "$PERIOD" > "$pwm/period"
+# Inverted polarity: duty_cycle is the low time, which is what drives the fan.
+# If the driver can't invert, use normal polarity and set the high time instead.
+if echo inversed > "$pwm/polarity" 2>/dev/null; then complement=0; else echo normal > "$pwm/polarity"; complement=1; fi
+
+set_speed() {
+  local low=$(( PERIOD * $1 / 255 ))
+  if [[ $complement == 1 ]]; then low=$(( PERIOD - low )); fi
+  echo "$low" > "$pwm/duty_cycle"
+}
+
+trap 'echo "stopping; fan to full speed"; echo 0 > "$pwm/enable"; exit 0' TERM INT
+state=-1
+while :; do
+  t=$(<"$zone")
+  n=0
+  for trip in "${TRIPS[@]}"; do if (( t >= trip )); then n=$((n + 1)); fi; done
+  new=$state
+  if (( n > state )); then
+    new=$n
+  else
+    while (( new > 0 && t < TRIPS[new - 1] - HYST )); do new=$((new - 1)); done
+  fi
+  if (( new != state )); then
+    set_speed "${SPEEDS[new]}"
+    if (( state < 0 )); then echo 1 > "$pwm/enable"; fi
+    echo "cpu $((t / 1000)).$(( t % 1000 / 100 ))C -> level $new, speed ${SPEEDS[new]}/255"
+    state=$new
+  fi
+  sleep "$INTERVAL" & wait $!
+done
