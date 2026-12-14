@@ -113,6 +113,12 @@ build $target_image $tag=default_tag:
         echo "Unknown image '${name}'. Known images: $(jq -r '[.[].name] | join(", ")' images.json)" >&2
         exit 1
     }
+    # Podman builds for the host's architecture; an aarch64 image needs an arm64 host or runner
+    arch=$(jq -r '.arch // "x86_64"' <<< "${entry}")
+    if [[ "${arch}" != "$(uname -m)" ]]; then
+        echo "'${name}' is an ${arch} image, but this host is $(uname -m). CI builds it on its own runner (images.json \"runner\")." >&2
+        exit 1
+    fi
     # CI sets GITHUB_REPOSITORY_OWNER; local builds fall back to image-template.env
     vendor="${GITHUB_REPOSITORY_OWNER:-${repo_organization}}"
     vendor="${vendor,,}"

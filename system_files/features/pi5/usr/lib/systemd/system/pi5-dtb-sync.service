@@ -1,0 +1,16 @@
+[Unit]
+Description=Copy the running kernel's Pi 5 device trees to the ESP for U-Boot
+# U-Boot hands the kernel /dtb/$fdtfile from the ESP if it exists (fdtfile is
+# broadcom/bcm2712-d-rpi-5-b.dtb on a D0 Pi 5). Otherwise the kernel gets the Pi
+# firmware's downstream DT, which lacks the upstream RP1 nodes: no USB, GPIO,
+# Ethernet or PWM. ostree never puts a DTB there (its BLS fdtdir is ignored by GRUB), so this does.
+# After a kernel update, the first boot still uses the previous kernel's DTB.
+RequiresMountsFor=/boot/efi
+ConditionPathIsDirectory=/usr/lib/modules/%v/dtb/broadcom
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'mkdir -p /boot/efi/dtb/broadcom && for f in /usr/lib/modules/%v/dtb/broadcom/bcm2712*.dtb; do cmp -s "$$f" "/boot/efi/dtb/broadcom/$${f##*/}" || cp -v "$$f" /boot/efi/dtb/broadcom/; done'
+
+[Install]
+WantedBy=multi-user.target
