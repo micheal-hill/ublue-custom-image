@@ -21,6 +21,7 @@ fi
 #     can't drive sway
 #   - KDE's own apps (Dolphin, Konsole, Bluetooth and audio settings, polkit agent)
 #     cover the rest, so blueman, pavucontrol, foot and a second file manager aren't added
+#   - atool, podman-compose and pv (Fedora): command-line tools
 #   - fonts named by the default configs (Bazzite skips weak deps, so list them).
 #     The theme is Breeze in both sessions, set in KDE System Settings.
 dnf5 -y install \
@@ -32,10 +33,11 @@ dnf5 -y install \
 	ghostty ghostty-terminfo ghostty-shell-integration fuzzel nwg-displays \
 	grim slurp wl-clipboard \
 	neovim \
+	atool podman-compose pv \
 	rsms-inter-vf-fonts google-roboto-fonts \
 	jetbrainsmono-nerd-fonts firacode-nerd-fonts hack-nerd-fonts
 
-rpm -q swayfx noctalia ghostty nwg-displays
+rpm -q swayfx noctalia ghostty nwg-displays atool podman-compose pv
 if rpm -q sway; then
 	echo "Stock sway got installed instead of swayfx" >&2
 	exit 1
