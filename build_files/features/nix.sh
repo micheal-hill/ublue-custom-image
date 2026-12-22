@@ -10,7 +10,10 @@
 
 set -xeuo pipefail
 
-dnf5 -y install nix nix-daemon
+# busybox is /bin/sh inside Nix's build sandbox (Fedora's default sandbox-paths).
+# It is only a weak dependency of nix-core, so name it here: without it, nothing
+# that Nix has to build locally works.
+dnf5 -y install nix nix-daemon busybox
 
 # Fedora's nix.conf already enables nix-command and flakes. Let wheel users
 # (admins, who have sudo anyway) add binary caches such as devenv's or a
@@ -36,6 +39,9 @@ EOF
 [[ "$(matchpathcon -n /var/nix/var/nix/daemon-socket)" == *:var_run_t:* ]]
 
 systemctl enable nix.mount nix-daemon.socket
+
+# The build sandbox's shell must exist where Nix looks for it
+test -x /usr/bin/busybox
 
 # The units this feature relies on must exist and parse
 test -d /nix/store

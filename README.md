@@ -153,6 +153,12 @@ From inside a distrobox whose host lacks `jq`, there are two options:
 manager in multi-user daemon mode, for user environments with home-manager, devenv and nix-direnv.
 - Uses Fedora's own `nix` and `nix-daemon` packages. Flakes and `nix-command` are on, and members of
   `wheel` are trusted users, so they can use extra binary caches such as devenv's.
+- **Build sandbox:** Fedora's Nix uses `/usr/bin/busybox` as the sandbox's `/bin/sh`, but only recommends
+  the package, so the image installs `busybox` explicitly. Without it, prebuilt packages still work but
+  local builds fail with `getting attributes of path "/usr/bin/busybox"`.
+- **Not included:** the older commands (`nix-channel`, `nix-env`, `nix-shell`, `nix-build`, ...) are in
+  Fedora's `nix-legacy` package. home-manager's activation script calls some of them, so add
+  `nix-legacy` to the image before using home-manager.
 - **Where the store lives:** `/` is read-only on bootc and Nix refuses a symlinked `/nix`, so the
   store lives in `/var/nix` and is bind-mounted onto `/nix` early in boot (`nix.mount`). It sits in
   `/var`, so image updates and rollbacks don't touch it.
