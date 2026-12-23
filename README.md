@@ -185,6 +185,9 @@ manager in multi-user daemon mode, for user environments with home-manager, deve
     with two copies.
   - Prefer Flatpak or image packages for GUI apps. Nix-built OpenGL/Vulkan apps can't find the
     system GPU drivers without extra setup (see home-manager's `targets.genericLinux.gpu`).
+- **After system updates:** `/run/uupd-finished` is updated whenever Bazzite's updater (`uupd`) succeeds,
+  automatically or through `ujust update`. A user's systemd path unit can watch it, for example to
+  update home-manager afterwards.
 - **Distrobox:** containers only see the store if they are created with `--volume /nix:/nix:ro`.
 
 ## Testing in a VM (virt-manager)
