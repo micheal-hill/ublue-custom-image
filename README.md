@@ -75,6 +75,7 @@ From inside a distrobox whose host lacks `jq`, there are two options:
     start without a `~/.config/sway` folder, so a per-user tmpfiles rule creates an empty one at
     login. sway still uses the image's config until you add your own there
   - fuzzel as a fallback launcher; neovim; grim and slurp; the wlr portal (screen sharing)
+  - command-line tools: atool (archives), podman-compose and pv
   - fonts: Inter, Roboto, and the JetBrains Mono, FiraCode and Hack Nerd Fonts
 
   Terra is enabled for that transaction only and limited to the packages it supplies. Nothing
