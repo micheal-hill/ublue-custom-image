@@ -49,3 +49,10 @@ for unit in nix.mount nix-store-dir.service nix-daemon.socket nix-daemon.service
 	test -f "/usr/lib/systemd/system/${unit}"
 done
 systemd-analyze verify --man=no /usr/lib/systemd/system/nix.mount /usr/lib/systemd/system/nix-store-dir.service
+
+# The marker for users' own update services (uupd.service.d/50-finished-marker.conf)
+# relies on this message of uupd's
+if [[ -f /usr/lib/systemd/system/uupd.service ]]; then
+	grep -q 'network is metered' /usr/bin/uupd
+	systemd-analyze verify --man=no /usr/lib/systemd/system/uupd.service /usr/lib/systemd/system/uupd-manual.service
+fi
