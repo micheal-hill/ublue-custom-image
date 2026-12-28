@@ -9,9 +9,10 @@ set -xeuo pipefail
 : "${VARIANT:?VARIANT build arg is required (see images.json)}"
 : "${IMAGE_NAME:?IMAGE_NAME build arg is required}"
 : "${IMAGE_REPO:?IMAGE_REPO build arg is required}"
+: "${BAZZITE_NAME:=${IMAGE_NAME}}"
 : "${IMAGE_VENDOR:=localhost}"
 : "${FEATURES:=}"
-export VARIANT IMAGE_NAME IMAGE_REPO IMAGE_VENDOR
+export VARIANT IMAGE_NAME IMAGE_REPO IMAGE_VENDOR BAZZITE_NAME
 
 if [[ ! -f "/ctx/variants/${VARIANT}.sh" ]]; then
 	echo "Unknown variant '${VARIANT}': no build_files/variants/${VARIANT}.sh" >&2

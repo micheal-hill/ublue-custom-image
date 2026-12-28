@@ -98,9 +98,9 @@ sudoif command *args:
 # directory is clean, the labels also include the short SHA of the current HEAD.
 #
 # Example usage:
-#   just build bazzite-bigscreen
+#   just build htpc
 #
-# This will build an image 'localhost/bazzite-bigscreen:latest'
+# This will build an image 'localhost/htpc:latest'
 
 # Build an image from images.json
 build $target_image $tag=default_tag:
@@ -126,6 +126,7 @@ build $target_image $tag=default_tag:
     BUILD_ARGS+=("--build-arg" "IMAGE_NAME=${name}")
     BUILD_ARGS+=("--build-arg" "IMAGE_VENDOR=${vendor}")
     BUILD_ARGS+=("--build-arg" "IMAGE_REPO=${repo_name}")
+    BUILD_ARGS+=("--build-arg" "BAZZITE_NAME=$(jq -r '.bazzite_name // .name' <<< "${entry}")")
 
     LABELS=()
     if [[ -z "$(git status -s)" ]]; then
@@ -325,7 +326,7 @@ _disk-config $target_image:
 #   type: The type of image to build (ex. qcow2, raw, iso)
 #   config: The configuration file to use for the build (default: disk_config/disk.toml)
 
-# Example: just _build-bib localhost/bazzite-bigscreen latest qcow2 disk_config/disk.toml
+# Example: just _build-bib localhost/htpc latest qcow2 disk_config/disk.toml
 _build-bib $target_image $tag $type $config:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -384,7 +385,7 @@ _build-bib $target_image $tag $type $config:
 #   type: The type of image to build (ex. qcow2, raw, iso)
 #   config: The configuration file to use for the build (deafult: disk_config/disk.toml)
 
-# Example: just _rebuild-bib localhost/bazzite-bigscreen latest qcow2 disk_config/disk.toml
+# Example: just _rebuild-bib localhost/htpc latest qcow2 disk_config/disk.toml
 _rebuild-bib $target_image $tag $type $config: (build target_image tag) && (_build-bib target_image tag type config)
 
 # Build a QCOW2 virtual machine image (import it in virt-manager)
