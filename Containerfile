@@ -10,6 +10,15 @@ COPY system_files /system_files
 # keys/ always exists (.gitkeep); it holds cosign.pub once signing is set up
 COPY keys /keys
 
+# Temporary: SwayFX with crash fixes, until a release has them (build_files/patches/swayfx.sh).
+# Not on Bazzite, whose own Mesa packages rule out the libraries' -devel packages. This has to
+# be the Fedora release that Bazzite is based on.
+FROM quay.io/fedora/fedora:45 AS patched
+ARG VARIANT
+RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=tmpfs,dst=/tmp \
+    /ctx/patches/swayfx.sh
+
 FROM ${BASE_IMAGE}
 
 # Which build_files/variants/<variant>.sh and system_files/<variant>/ to apply
@@ -22,6 +31,7 @@ ARG IMAGE_NAME
 ARG IMAGE_VENDOR=localhost
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=bind,from=patched,source=/out,target=/patched \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \

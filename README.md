@@ -66,7 +66,9 @@ From inside a distrobox whose host lacks `jq`, there are two options:
 
 **`bazzite-swayfx-nvidia`** ([build_files/variants/swayfx.sh](build_files/variants/swayfx.sh)):
 - **Packages:** one transaction installs:
-  - SwayFX (from Terra) with Fedora's `sway-config-fedora` and `sway-systemd`
+  - SwayFX (from Terra) with Fedora's `sway-config-fedora` and `sway-systemd`. For now, its `sway` program
+    is replaced by [our own build](build_files/patches/swayfx.sh) with two crash fixes from Sway, until
+    SwayFX has them. `sway --version` then says `-patched`
   - **Noctalia** (Fedora), the shell: bar, launcher, notifications, lock screen, idle, wallpaper,
     on-screen display, clipboard, and network, Bluetooth and power controls
   - **Ghostty** (Terra) as the terminal
