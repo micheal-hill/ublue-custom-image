@@ -1,12 +1,12 @@
-# ublue-custom-image
+# multiclaw
 
 Two custom [Bazzite](https://bazzite.gg) images built from one repo with the
 [Universal Blue image-template](https://github.com/ublue-os/image-template):
 
 | Image | Variant | Base image | Meant for |
 |---|---|---|---|
-| `bazzite-swayfx-nvidia` | SwayFX desktop with the Noctalia shell. KDE Plasma stays as a fallback session. Adds the `nix` feature | `ghcr.io/ublue-os/bazzite-nvidia:stable` (NVIDIA LTS 580 driver) | Desktop/laptop with an older NVIDIA GPU (tested target: Dell Precision 5510, Quadro M1000M) |
-| `bazzite-bigscreen` | KDE Plasma Bigscreen TV interface, with Steam Gaming Mode one step away | `ghcr.io/ublue-os/bazzite-deck:stable` (AMD/Intel) | Living-room HTPC |
+| `portable-nvidia` | SwayFX desktop with the Noctalia shell. KDE Plasma stays as a fallback session. Adds the `nix` feature | `ghcr.io/ublue-os/bazzite-nvidia:stable` (NVIDIA LTS 580 driver) | Desktop/laptop with an older NVIDIA GPU (tested target: Dell Precision 5510, Quadro M1000M) |
+| `htpc` | KDE Plasma Bigscreen TV interface, with Steam Gaming Mode one step away | `ghcr.io/ublue-os/bazzite-deck:stable` (AMD/Intel) | Living-room HTPC |
 
 The research behind the design is in [discovery-docs/bazzite-custom-images/](discovery-docs/bazzite-custom-images/).
 
@@ -36,9 +36,12 @@ images.json ──► just build <image> ──► Containerfile (BASE_IMAGE, VA
 Add an entry to `images.json`. For example, Bigscreen on a newer NVIDIA card:
 
 ```json
-{ "name": "bazzite-bigscreen-nvidia", "base": "ghcr.io/ublue-os/bazzite-deck-nvidia:stable",
+{ "name": "htpc-nvidia", "base": "ghcr.io/ublue-os/bazzite-deck-nvidia:stable",
   "variant": "bigscreen", "description": "Bazzite HTPC with Plasma Bigscreen, NVIDIA open driver" }
 ```
+
+**Put `nvidia` in the name of an image with an NVIDIA base.** Bazzite's own scripts look for it, for example to work around
+a Steam crash. They also turn on handheld features if the name contains `deck`.
 
 ## Building locally
 
@@ -46,10 +49,10 @@ The build needs `podman`, `just` and `jq`. All three come preinstalled on Bazzit
 Universal Blue images.
 
 ```bash
-just build bazzite-swayfx-nvidia
+just build portable-nvidia
 ```
 ```bash
-just build bazzite-bigscreen
+just build htpc
 ```
 
 From inside a distrobox whose host lacks `jq`, there are two options:
@@ -58,13 +61,13 @@ From inside a distrobox whose host lacks `jq`, there are two options:
   mkdir -p ~/.local/hostbin && ln -sf /usr/bin/distrobox-host-exec ~/.local/hostbin/podman
   ```
   ```bash
-  PATH="$HOME/.local/hostbin:$PATH" just build bazzite-bigscreen
+  PATH="$HOME/.local/hostbin:$PATH" just build htpc
   ```
-- Or, on a NixOS host, run `nix-shell -p jq --run 'just build bazzite-bigscreen'`.
+- Or, on a NixOS host, run `nix-shell -p jq --run 'just build htpc'`.
 
 ## What each variant changes
 
-**`bazzite-swayfx-nvidia`** ([build_files/variants/swayfx.sh](build_files/variants/swayfx.sh)):
+**`portable-nvidia`** ([build_files/variants/swayfx.sh](build_files/variants/swayfx.sh)):
 - **Packages:** one transaction installs:
   - SwayFX (from Terra) with Fedora's `sway-config-fedora` and `sway-systemd`. For now, its `sway` program
     is replaced by [our own build](build_files/patches/swayfx.sh) with two crash fixes from Sway, until
@@ -133,7 +136,7 @@ From inside a distrobox whose host lacks `jq`, there are two options:
   entry is marked `X-systemd-skip`, which Fedora's sway session honours. So the sway config runs
   `/usr/libexec/pam_kwallet_init` itself.
 
-**`bazzite-bigscreen`** ([build_files/variants/bigscreen.sh](build_files/variants/bigscreen.sh)):
+**`htpc`** ([build_files/variants/bigscreen.sh](build_files/variants/bigscreen.sh)):
 - **Packages:** installs `plasma-bigscreen` at exactly the base's Plasma version. The build fails if
   the versions differ.
 - **Session wiring:** points Bazzite's deck "desktop mode" at Bigscreen in three places:
@@ -201,16 +204,16 @@ podman storage and **ask for your sudo password**. Run them on the host, in a te
 folder, **without** a `sudo` prefix. They need only `just`, `podman` and `sudo`; `jq` isn't required.
 
 ```bash
-just build-qcow2 bazzite-bigscreen   # disk image → output/bazzite-bigscreen/qcow2/disk.qcow2
+just build-qcow2 htpc   # disk image → output/htpc/qcow2/disk.qcow2
 ```
 ```bash
-just build-iso bazzite-bigscreen     # installer → output/bazzite-bigscreen/bootiso/install.iso
+just build-iso htpc     # installer → output/htpc/bootiso/install.iso
 ```
 
 - **qcow2:** `build-qcow2` first asks for a **VM login username and password**. A
   bootc-image-builder disk has no user account, and Bazzite has no first-run wizard. The answers go
   into a temporary, owner-only, gitignored config that is deleted when the build finishes. Use a
-  throwaway password; it only exists inside that VM. On `bazzite-bigscreen`, this user becomes the
+  throwaway password; it only exists inside that VM. On `htpc`, this user becomes the
   autologin user.
 - **ISO:** the installer asks for the user during installation.
 - **Disk space:** each disk image takes roughly 10–15 GB, and copying an image into root's storage
@@ -224,7 +227,7 @@ just build-iso bazzite-bigscreen     # installer → output/bazzite-bigscreen/bo
 
 **Create and start the VM** from the qcow2 (no sudo):
 ```bash
-just vm bazzite-swayfx-nvidia
+just vm portable-nvidia
 ```
 - The recipe uploads the disk into libvirt's default storage pool (`/var/lib/libvirt/images`)
   through libvirt itself, and starts libvirt's `default` network if it's stopped.
@@ -250,8 +253,8 @@ just vm bazzite-swayfx-nvidia
 
 | | Testable in a VM | Needs real hardware |
 |---|---|---|
-| `bazzite-swayfx-nvidia` | SwayFX listed at login and starts. Noctalia's bar and launcher (`Mod+Space`); corners and shadows render; the pointer is the right way up, and the screen follows the window size; Displays Settings changes the resolution and keeps it after logging out and back in; Ghostty; Dolphin themed like in Plasma; a KDE password dialog (for example from `pkexec true`); portals; KDE fallback session (no second Bluetooth tray icon); `ujust`. Nix: `systemctl status nix.mount nix-daemon.socket`, then `nix run nixpkgs#hello`. Secrets: a Flatpak app that signs in should prompt for KWallet once | NVIDIA PRIME offload. The NVIDIA kernel modules won't load in a VM; that is expected. |
-| `bazzite-bigscreen` | Autologin into Bigscreen; navigation with keyboard (or a USB-passthrough controller); the Steam tile's behaviour | Steam Gaming Mode (gamescope is unreliable in VMs), HDMI audio, HDMI-CEC remotes |
+| `portable-nvidia` | SwayFX listed at login and starts. Noctalia's bar and launcher (`Mod+Space`); corners and shadows render; the pointer is the right way up, and the screen follows the window size; Displays Settings changes the resolution and keeps it after logging out and back in; Ghostty; Dolphin themed like in Plasma; a KDE password dialog (for example from `pkexec true`); portals; KDE fallback session (no second Bluetooth tray icon); `ujust`. Nix: `systemctl status nix.mount nix-daemon.socket`, then `nix run nixpkgs#hello`. Secrets: a Flatpak app that signs in should prompt for KWallet once | NVIDIA PRIME offload. The NVIDIA kernel modules won't load in a VM; that is expected. |
+| `htpc` | Autologin into Bigscreen; navigation with keyboard (or a USB-passthrough controller); the Steam tile's behaviour | Steam Gaming Mode (gamescope is unreliable in VMs), HDMI audio, HDMI-CEC remotes |
 
 - After an ISO install, check whether Bazzite's Flatpaks (the browser) were installed.
 - Inside KVM guests, Fedora's `start-sway` sets `WLR_RENDERER=pixman` (wlroots' software renderer)
@@ -269,42 +272,42 @@ in its own job.
   - rechunked for smaller updates with [chunkah](https://github.com/coreos/chunkah), after CI checks
     the chunkah image's signature. Unlike the template's rpm-ostree rechunker, chunkah keeps the
     image's labels (version, source commit, description), so `bootc status` shows the version;
-  - pushed to `ghcr.io/micheal-hill/<image>` with the tags `latest`, `latest-<date>`, `<date>`, and
+  - pushed to `ghcr.io/twelvefeets/multiclaw/<image>` with the tags `latest`, `latest-<date>`, `<date>`, and
     variants with the commit SHA;
   - signed with cosign. The private key is the `SIGNING_SECRET` secret of the `publish`
     environment, which only the `main` branch can use, so pull requests and other branches build
     without it. The public key is [keys/cosign.pub](keys/cosign.pub).
 - **Images built in CI trust that key for updates.** `common.sh` installs it with a
-  `sigstoreSigned` policy for `ghcr.io/micheal-hill`. Local builds (vendor `localhost`) skip this.
-- **After the first run:** open each package under the GitHub profile's *Packages* tab. If its
+  `sigstoreSigned` policy for `ghcr.io/twelvefeets`. Local builds (vendor `localhost`) skip this.
+- **After the first run:** open each package under the GitHub organisation's *Packages* tab. If its
   visibility is *Private*, change it to *Public* in *Package settings*, so machines can pull it
   without logging in.
 
 **Check a published image's signature:**
 ```bash
-cosign verify --key keys/cosign.pub ghcr.io/micheal-hill/bazzite-swayfx-nvidia:latest
+cosign verify --key keys/cosign.pub ghcr.io/twelvefeets/multiclaw/portable-nvidia:latest
 ```
 
 **Install on a machine** (not yet tested on hardware):
-1. Install stock Bazzite with the matching base. For `bazzite-swayfx-nvidia`, use the NVIDIA image
-   for GTX 9xx/10xx-era cards (`bazzite-nvidia`). For `bazzite-bigscreen`, use the HTPC/handheld
+1. Install stock Bazzite with the matching base. For `portable-nvidia`, use the NVIDIA image
+   for GTX 9xx/10xx-era cards (`bazzite-nvidia`). For `htpc`, use the HTPC/handheld
    image (`bazzite-deck`). **On the laptop this replaces NixOS: back up first.**
 2. Switch to this image and reboot. Stock Bazzite doesn't know this repo's key yet, so this first
    switch can't check the signature:
    ```bash
-   sudo bootc switch ghcr.io/micheal-hill/bazzite-swayfx-nvidia:latest
+   sudo bootc switch ghcr.io/twelvefeets/multiclaw/portable-nvidia:latest
    ```
 3. Once booted into it, switch again with signature checks on. Every later update is then
    verified:
    ```bash
-   sudo bootc switch --enforce-container-sigpolicy ghcr.io/micheal-hill/bazzite-swayfx-nvidia:latest
+   sudo bootc switch --enforce-container-sigpolicy ghcr.io/twelvefeets/multiclaw/portable-nvidia:latest
    ```
 4. `bootc status` should show the image. Updates then arrive through Bazzite's usual update
    service, or with `ujust update`.
 
 **Alternatively, build an installer** that switches to the published image after installing:
 ```bash
-GITHUB_REPOSITORY_OWNER=micheal-hill just build-iso bazzite-swayfx-nvidia
+GITHUB_REPOSITORY_OWNER=twelvefeets just build-iso portable-nvidia
 ```
 Without that variable, `build-iso` makes a local test installer that stays on the image it was
 built from. With it, run step 3 after the first update has installed the published image. For a
@@ -315,10 +318,10 @@ USB stick, the live installer below handles more for you.
 `just build-live-iso` makes a bootable USB installer the way Bazzite makes its own ISOs: Bazzite's
 installer recipe plus [Titanoboa](https://github.com/ublue-os/titanoboa). Both are git submodules
 in [live_iso/](live_iso/UPSTREAM.md), pinned to exact commits; the recipe checks them out on first
-use (about 140 MB). So far it's only been tried with `bazzite-swayfx-nvidia`.
+use (about 140 MB). So far it's only been tried with `portable-nvidia`.
 
 ```bash
-just build-live-iso bazzite-swayfx-nvidia
+just build-live-iso portable-nvidia
 ```
 
 - **No sudo:** it runs with your rootless podman. Run it on the host, from this folder.
@@ -337,7 +340,7 @@ just build-live-iso bazzite-swayfx-nvidia
 **What's on the stick:**
 - The live session is stock Bazzite's KDE desktop, not this image. It's for installing and
   troubleshooting, not for trying SwayFX.
-- The installer is Anaconda. It installs `ghcr.io/micheal-hill/<image>:latest` from a copy on the
+- The installer is Anaconda. It installs `ghcr.io/twelvefeets/multiclaw/<image>:latest` from a copy on the
   stick, so installing needs no network.
 - The build only accepts that copy if it's signed with [keys/cosign.pub](keys/cosign.pub).
 - After installing, the system already checks signatures on updates, so the two `bootc switch`
@@ -350,17 +353,17 @@ just build-live-iso bazzite-swayfx-nvidia
 **Write the stick** with Fedora Media Writer ("Select .iso file"), or with `dd`, replacing
 `/dev/sdX` with the stick (`lsblk` shows it):
 ```bash
-sudo dd if=output/bazzite-swayfx-nvidia/live-iso/bazzite-swayfx-nvidia-live.iso of=/dev/sdX bs=4M status=progress conv=fsync
+sudo dd if=output/portable-nvidia/live-iso/portable-nvidia-live.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
 **Install:**
-1. Boot from the stick and pick *Install bazzite-swayfx-nvidia*.
+1. Boot from the stick and pick *Install portable-nvidia*.
 2. Install from the welcome dialog. After "Deployment starting" the installer shows no progress
    while it copies the system off the stick: about 20 minutes in a test VM, out of 26 for the
    whole install. It isn't stuck.
 3. With Secure Boot on, the first reboot shows a blue MokManager screen. Choose *Enroll MOK* and
    enter the password `universalblue` to trust Universal Blue's kernel key.
-4. `bootc status` should then show the signed `ghcr.io/micheal-hill/<image>:latest`.
+4. `bootc status` should then show the signed `ghcr.io/twelvefeets/multiclaw/<image>:latest`.
 
 **Reproducing a build:**
 - `build-info.txt` records what went in.

@@ -29,6 +29,7 @@ ARG FEATURES=""
 # Image identity, written into /usr/share/ublue-os/image-info.json
 ARG IMAGE_NAME
 ARG IMAGE_VENDOR=localhost
+ARG IMAGE_REPO
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=bind,from=patched,source=/out,target=/patched \
