@@ -244,8 +244,16 @@ U-Boot → GRUB → bootc. Its pieces were tested by hand on a Pi 5 first
   wifi.cloned-mac-address=<the board's Wi-Fi MAC: Ethernet MAC + 1>
   ```
 
-**`nuc` feature** ([build_files/features/nuc.sh](build_files/features/nuc.sh)) only checks that the base has Intel
+**`nuc` feature** ([build_files/features/nuc.sh](build_files/features/nuc.sh)) checks that the base has Intel
 microcode and firmware. Add packages once `lspci -nn` on the NUC shows a need (e.g. Wi-Fi).
+- **Serial console** on the internal header (`ttyS0`, 115200 8N1), alongside the screen: the GRUB menu, boot messages, a login
+  prompt and the emergency shell. Turn the serial port on in the BIOS setup. From a laptop:
+  ```bash
+  picocom -b 115200 /dev/ttyUSB0
+  ```
+- The kernel arguments come from `kargs.d`, so image updates can change them. The GRUB part is written to
+  `/boot/grub2/grub.cfg` once, by the installer. Image updates never change that file, so later changes to it are by hand.
+- **Passwords:** a serial login needs a password, because SSH keys don't work there. You set them in the installer (below).
 
 **Building:** `just build iot-amd64` works on an x86_64 host. `iot-pi` is aarch64, so `just build` refuses it on x86
 and CI builds it on `ubuntu-26.04-arm` (the `runner` field in `images.json`).
@@ -270,7 +278,12 @@ and CI builds it on `ubuntu-26.04-arm` (the `runner` field in `images.json`).
 ```bash
 GITHUB_REPOSITORY_OWNER=twelvefeets just build-iso iot-amd64
 ```
-Boot the ISO from USB and install. Then run the enforced `bootc switch` (step 2 above, with `iot-amd64`) after the first update.
+Boot the ISO from USB and install. In the installer, set two passwords; they are stored on the NUC only, never in the image:
+- **User Creation:** your user, as an administrator, with a password. This is the login for the serial console.
+- **Root Account:** enable it and set a password. The emergency shell asks for this one when a boot fails. Leave SSH login with
+  the root password off.
+
+Then run the enforced `bootc switch` (step 2 above, with `iot-amd64`) after the first update.
 
 ## Testing in a VM (virt-manager)
 
