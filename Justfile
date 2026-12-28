@@ -17,7 +17,7 @@ chunkah_image := "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50
 live_iso_builder := "quay.io/fedora/fedora:45@sha256:92837d4834c1cff45cc2d534b655489b8e536271de1897932117e396cc9980c5"
 
 # Image label that holds the output of `just fingerprint`
-fingerprint_label := "io.github.ublue-custom-image.fingerprint"
+fingerprint_label := "io.github.twelvefeets.multiclaw.fingerprint"
 
 alias build-vm := build-qcow2
 alias rebuild-vm := rebuild-qcow2

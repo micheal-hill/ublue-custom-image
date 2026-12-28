@@ -15,7 +15,7 @@
     "description": "Bazzite HTPC with KDE Plasma Bigscreen as the desktop-mode session"
   },
   {
-    "name": "pi5-server",
+    "name": "iot-pi",
     "base": "quay.io/fedora/fedora-bootc:45",
     "variant": "server",
     "features": [
@@ -26,7 +26,7 @@
     "description": "Headless Fedora bootc server (podman/quadlet) for the Raspberry Pi 5"
   },
   {
-    "name": "nuc-server",
+    "name": "iot-amd64",
     "base": "quay.io/fedora/fedora-bootc:45",
     "variant": "server",
     "features": [
