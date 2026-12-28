@@ -12,3 +12,8 @@ if [[ "$(uname -m)" != x86_64 ]]; then
 fi
 
 rpm -q microcode_ctl linux-firmware intel-gpu-firmware
+
+# system_files/features/nuc/ adds a serial console: kernel arguments (kargs.d) and a GRUB
+# drop-in, which only works while bootupd still builds grub.cfg from these files
+test -f /usr/lib/bootupd/grub2-static/grub-static-pre.cfg
+test -f /usr/lib/bootupd/grub2-static/configs.d/10_blscfg.cfg

@@ -1,0 +1,5 @@
+# Serial console on the NUC's internal header (COM1, 115200 8N1), plus the screen.
+# The last console= is /dev/console, so boot messages and the emergency shell use serial.
+# systemd starts a login prompt on it by itself.
+kargs = ["console=tty0", "console=ttyS0,115200n8"]
+match-architectures = ["x86_64"]
