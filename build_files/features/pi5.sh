@@ -25,7 +25,7 @@ cp -a /boot/efi/. "${stage}/"
 cp /usr/share/uboot/rpi_arm64/u-boot.bin "${stage}/rpi-u-boot.bin"
 grep -qx 'kernel=rpi-u-boot.bin' "${stage}/config.txt"
 test -f "${stage}/bcm2712-d-rpi-5-b.dtb"
-find /boot/efi -mindepth 1 -delete
+rm -r /boot/efi
 
 # With the kernel's DT, brcmfmac looks for the NVRAM named after its first compatible,
 # "raspberrypi,5-model-b-d0" on D0 boards. Without it the Wi-Fi chip never starts.
