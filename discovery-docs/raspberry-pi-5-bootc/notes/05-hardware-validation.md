@@ -59,7 +59,7 @@ The device's own working notes are kept privately; this file keeps only the gene
   [v4l-utils](https://packages.fedoraproject.org/pkgs/v4l-utils/v4l-utils/).
 
 ## Still unverified
-- `bootc switch` from Fedora IoT 45 to `pi5-server` (next step on the device).
+- `bootc switch` from Fedora IoT 45 to `iot-pi` (first called `pi5-server`; next step on the device).
 - How the image's `kargs.d` merge with kargs set earlier by `rpm-ostree kargs` (duplicate `console=` entries are possible).
 - greenboot rollback through U-Boot + GRUB on the Pi.
 - NVMe boot and long-run thermals.

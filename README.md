@@ -8,7 +8,7 @@ Custom bootc images built from one repo with the
 |---|---|---|---|
 | `bazzite-swayfx-nvidia` | SwayFX desktop with the Noctalia shell. KDE Plasma stays as a fallback session. Adds the `nix` feature | `ghcr.io/ublue-os/bazzite-nvidia:stable` (NVIDIA LTS 580 driver) | Desktop/laptop with an older NVIDIA GPU (tested target: Dell Precision 5510, Quadro M1000M) |
 | `bazzite-bigscreen` | KDE Plasma Bigscreen TV interface, with Steam Gaming Mode one step away | `ghcr.io/ublue-os/bazzite-deck:stable` (AMD/Intel) | Living-room HTPC |
-| `pi5-server` | Headless server (`server` variant) plus the `pi5` feature; **aarch64**, built on an arm runner | `quay.io/fedora/fedora-bootc:45` | Raspberry Pi 5 running podman/quadlet services |
+| `iot-pi` | Headless server (`server` variant) plus the `pi5` feature; **aarch64**, built on an arm runner | `quay.io/fedora/fedora-bootc:45` | Raspberry Pi 5 running podman/quadlet services |
 | `nuc-server` | Headless server (`server` variant) plus the `nuc` feature | `quay.io/fedora/fedora-bootc:45` | Intel NUC on bare metal, running podman/quadlet services |
 
 The research behind the design is in [discovery-docs/bazzite-custom-images/](discovery-docs/bazzite-custom-images/)
@@ -244,7 +244,7 @@ U-Boot → GRUB → bootc. Its pieces were tested by hand on a Pi 5 first
 **`nuc` feature** ([build_files/features/nuc.sh](build_files/features/nuc.sh)) only checks that the base has Intel
 microcode and firmware. Add packages once `lspci -nn` on the NUC shows a need (e.g. Wi-Fi).
 
-**Building:** `just build nuc-server` works on an x86_64 host. `pi5-server` is aarch64, so `just build` refuses it on x86
+**Building:** `just build nuc-server` works on an x86_64 host. `iot-pi` is aarch64, so `just build` refuses it on x86
 and CI builds it on `ubuntu-26.04-arm` (the `runner` field in `images.json`).
 
 **Install on the Pi** (from Fedora IoT 45, which already has a working boot partition):
@@ -253,10 +253,10 @@ and CI builds it on `ubuntu-26.04-arm` (the `runner` field in `images.json`).
    partition by hand for Ethernet (or use Wi-Fi), as in notes/05.
 2. Switch, reboot, then switch again with signature checks on:
    ```bash
-   sudo bootc switch ghcr.io/twelvefeets/pi5-server:latest
+   sudo bootc switch ghcr.io/twelvefeets/multiclaw/iot-pi:latest
    ```
    ```bash
-   sudo bootc switch --enforce-container-sigpolicy ghcr.io/twelvefeets/pi5-server:latest
+   sudo bootc switch --enforce-container-sigpolicy ghcr.io/twelvefeets/multiclaw/iot-pi:latest
    ```
 3. Remove any hand-installed copies of the image's fixes, because units in `/etc` override the image's:
    `/etc/systemd/system/pi5-dtb-sync.service`, `/etc/systemd/system/pi5-fan.service`, `/usr/local/sbin/pi5-fan`,
