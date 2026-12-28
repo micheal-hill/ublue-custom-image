@@ -204,8 +204,17 @@ manager in multi-user daemon mode, for user environments with home-manager, deve
 **`server` variant** ([build_files/variants/server.sh](build_files/variants/server.sh)) turns a plain
 `fedora-bootc` base into a headless container host. Services run as podman quadlets (`/etc/containers/systemd/`),
 deployed from elsewhere.
-- **Updates:** `bootc-fetch-apply-updates.timer` updates and reboots once a night at 19:30 UTC (± 30 min), about an hour after
-  CI's daily build. A missed window waits for the next night.
+- **Updates:** `bootc-fetch-apply-updates.timer` checks for a new image once a night, between 19:30 and 20:00 UTC, and reboots
+  only if there is one. CI only publishes when something changed, or once a week. A missed window waits for the next night.
+  To give a server its own time, so that two never reboot together, create
+  `/etc/systemd/system/bootc-fetch-apply-updates.timer.d/50-schedule.conf` on it. Image updates keep the file.
+  ```ini
+  [Timer]
+  # The empty line clears the image's own time
+  OnCalendar=
+  OnCalendar=*-*-* 03:00:00 Europe/London
+  RandomizedDelaySec=5min
+  ```
 - **Health checks:** greenboot rolls back a deployment that fails its checks. Fedora's network DNS check is disabled, because it
   reboot-loops a machine that boots without network. Add checks for your own services under `/etc/greenboot/check/required.d/`.
 - **firewalld** is on, with Fedora's default zone. Open service ports with `firewall-cmd --permanent` on the machine.
@@ -330,9 +339,13 @@ just vm bazzite-swayfx-nvidia
 **CI** ([.github/workflows/build.yml](.github/workflows/build.yml)) builds every `images.json` entry
 in its own job.
 - **When it runs:** on each push to `main` (but not for changes only to READMEs or
-  `discovery-docs/`), every day at 18:24 UTC to pick up Bazzite updates, and on demand from
+  `discovery-docs/`), every day at 12:24 UTC (GitHub starts it up to 5 hours late) to pick up base image updates, and on demand from
   *Actions → Build container image → Run workflow*. Pull requests are built but never published.
-- **On `main`, each image is:**
+- **Unchanged images aren't published.** CI compares each build's fingerprint (`just fingerprint`: package versions,
+  the base's version, and this repo's files for that image) with the published image's. If they match, it stops there, so
+  machines don't download and reboot for nothing. It still publishes when the published image is about a week old, isn't
+  signed correctly, or the run was started by hand.
+- **On `main`, each changed image is:**
   - rechunked for smaller updates with [chunkah](https://github.com/coreos/chunkah), after CI checks
     the chunkah image's signature. Unlike the template's rpm-ostree rechunker, chunkah keeps the
     image's labels (version, source commit, description), so `bootc status` shows the version;

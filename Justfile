@@ -16,6 +16,9 @@ chunkah_image := "quay.io/coreos/chunkah:v0.7.1@sha256:71e593421c5de7dcc7c8c5c50
 # (Fedora 45; the script installs its own tools with dnf)
 live_iso_builder := "quay.io/fedora/fedora:45@sha256:92837d4834c1cff45cc2d534b655489b8e536271de1897932117e396cc9980c5"
 
+# Image label that holds the output of `just fingerprint`
+fingerprint_label := "io.github.ublue-custom-image.fingerprint"
+
 alias build-vm := build-qcow2
 alias rebuild-vm := rebuild-qcow2
 
@@ -163,8 +166,63 @@ build $target_image $tag=default_tag:
 
     podman build "${PODMAN_BUILD_ARGS[@]}" .
 
+# Hash of what an image does, for telling a real change from a daily rebuild. It covers the
+# installed packages, the base's version files, and this repo's files and images.json settings
+# that go into this image. It doesn't cover files a base image adds without a package, unless
+# the version changes too. This repo's files are read from git, so `git add` changes first.
+
+# Print a hash of a built image's contents (used by CI)
+[group('Utility')]
+fingerprint $target_image $tag=default_tag:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    entry=$(jq -ec --arg n "${target_image#localhost/}" '.[] | select(.name == $n)' images.json)
+    variant=$(jq -r .variant <<< "${entry}")
+    inputs=(Containerfile keys build_files/build.sh build_files/common.sh
+        "build_files/variants/${variant}.sh" system_files/shared "system_files/${variant}"
+        "build_files/patches/${variant}.sh" "build_files/patches/${variant}")
+    for feature in $(jq -r '(.features // [])[]' <<< "${entry}"); do
+        inputs+=("build_files/features/${feature}.sh" "system_files/features/${feature}")
+    done
+    {
+        jq -cS '{base, variant, features}' <<< "${entry}"
+        git ls-files --stage -- "${inputs[@]}"
+        podman run --rm --network none --entrypoint /bin/bash "${target_image}:${tag}" -euo pipefail -c '
+            cat /usr/lib/os-release
+            if [[ -f /usr/share/ublue-os/image-info.json ]]; then cat /usr/share/ublue-os/image-info.json; fi
+            rpm -qa --qf "%{NEVRA} %{SHA256HEADER}\n" | LC_ALL=C sort'
+    } | sha256sum | cut -d' ' -f1
+
+# Prints "true" or "false", with the reason on stderr. When in doubt, it says true: no image yet,
+# a missing or bad signature (e.g. the last run pushed but failed to sign), or no fingerprint.
+# It also says true once the published image is about a week old, for changes the fingerprint
+# can't see. 156 hours, not 168: GitHub starts scheduled runs at a different time each day.
+
+# Does a build with this fingerprint need publishing over the published image? (used by CI)
+[group('Utility')]
+needs-publish $image_ref $fingerprint $max_age_hours="156":
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    publish() {
+        echo "Publish: $1" >&2
+        echo true
+        exit 0
+    }
+    cosign verify --key keys/cosign.pub "${image_ref}" > /dev/null || publish "no signed image at ${image_ref}"
+    published=$(skopeo inspect --no-tags "docker://${image_ref}") || publish "can't read ${image_ref}"
+    old=$(jq -r --arg l "{{ fingerprint_label }}" '.Labels[$l] // ""' <<< "${published}")
+    [[ "${old}" == "${fingerprint}" ]] || publish "contents changed (${old:-no fingerprint} -> ${fingerprint})"
+    created=$(jq -r '.Labels["org.opencontainers.image.created"] // ""' <<< "${published}")
+    built=$(date -d "${created:-1970-01-01}" +%s)
+    age=$((($(date +%s) - built) / 3600))
+    ((age < max_age_hours)) || publish "the published image is ${age} hours old"
+    echo "Skip: same contents as the published image from ${created}" >&2
+    echo false
+
 # Split the image for smaller updates, keeping its labels (used by CI)
-rechunk $target_image $tag=default_tag:
+rechunk $target_image $tag=default_tag $fingerprint="":
     #!/usr/bin/env bash
 
     set -xeuo pipefail
@@ -182,6 +240,11 @@ rechunk $target_image $tag=default_tag:
     CHUNKAH_OUTPUT_DIR="$(mktemp -d ./"${target_image}"_chunkah_XXXXXX)"
 
     trap 'rm -f "${CHUNKAH_CONFIG_FILE}"; rm -rf "${CHUNKAH_OUTPUT_DIR}"' EXIT
+    # `just needs-publish` compares this label with the next build's fingerprint
+    FINGERPRINT_ARGS=()
+    if [[ -n "${fingerprint}" ]]; then
+        FINGERPRINT_ARGS+=(--label "{{ fingerprint_label }}=${fingerprint}")
+    fi
     podman inspect "${target_image}:${tag}" > "${CHUNKAH_CONFIG_FILE}"
 
     podman run --rm \
@@ -196,6 +259,7 @@ rechunk $target_image $tag=default_tag:
       --prune /sysroot/ \
       --label ostree.commit- --label ostree.final-diffid- \
       --label rpmostree.inputhash- --label quay.expires-after- \
+      "${FINGERPRINT_ARGS[@]}" \
       --config /chunkah-config.json \
       --output oci:/run/out/chunked
 
