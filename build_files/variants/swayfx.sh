@@ -45,7 +45,9 @@ fi
 
 # Temporary: use the build with crash fixes, if there is one (patches/swayfx.sh). Checked
 # before it gets Terra's capability, which this container can't run it with.
-if [[ -f /patched/sway ]]; then
+if [[ -f /patched/sway && "$(rpm -E '%fedora')" != "$(</patched/fedora)" ]]; then
+	echo "::warning::The Containerfile's patched stage has another Fedora release: using Terra's SwayFX, without the crash fixes"
+elif [[ -f /patched/sway ]]; then
 	[[ "$(rpm -q --qf '%{version}' swayfx)" == "$(</patched/version)" ]]
 	capability=$(getcap /usr/bin/sway)
 	[[ "${capability}" == "/usr/bin/sway cap_sys_nice=ep" ]]

@@ -13,11 +13,13 @@ if [[ "${VARIANT}" != "swayfx" ]]; then
 	exit 0
 fi
 
-# The version that variants/swayfx.sh is about to install
-version=$(dnf5 -q repoquery --enablerepo=terra --arch="$(uname -m)" --latest-limit=1 --qf '%{version}\n' swayfx)
+# The version that variants/swayfx.sh is about to install. It checks that it got the same.
+fedora=$(rpm -E '%fedora')
+version=$(dnf5 -q repoquery --repofrompath="terra,https://repos.fyralabs.com/terra${fedora}" --repo=terra \
+	--arch="$(uname -m)" --latest-limit=1 --qf '%{version}\n' swayfx)
 [[ "${version}" =~ ^[0-9.]+$ ]]
 
-dnf5 -y install patch
+dnf5 -y install gzip patch tar
 mkdir /tmp/swayfx
 cd /tmp/swayfx
 curl -fsSL --retry 3 "https://github.com/wlrfx/swayfx/archive/refs/tags/${version}.tar.gz" |
@@ -60,3 +62,4 @@ meson setup build --prefix=/usr --sysconfdir=/etc --buildtype=plain -Db_pie=true
 meson compile -C build
 install -m0755 -s build/sway/sway /out/sway
 echo "${version}" >/out/version
+echo "${fedora}" >/out/fedora
