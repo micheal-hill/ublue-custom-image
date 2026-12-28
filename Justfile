@@ -125,6 +125,7 @@ build $target_image $tag=default_tag:
     BUILD_ARGS+=("--build-arg" "FEATURES=$(jq -r '(.features // []) | join(" ")' <<< "${entry}")")
     BUILD_ARGS+=("--build-arg" "IMAGE_NAME=${name}")
     BUILD_ARGS+=("--build-arg" "IMAGE_VENDOR=${vendor}")
+    BUILD_ARGS+=("--build-arg" "IMAGE_REPO=${repo_name}")
 
     LABELS=()
     if [[ -z "$(git status -s)" ]]; then
@@ -282,7 +283,7 @@ _iso-config $target_image $tag=default_tag:
     if [[ "${vendor}" == "localhost" ]]; then
         sed 's|^bootc switch .*|# local test build: no registry image to switch to yet|' disk_config/iso.toml.in > "${out}"
     else
-        sed "s|__IMAGE_REF__|ghcr.io/${vendor}/${name}:${tag}|" disk_config/iso.toml.in > "${out}"
+        sed "s|__IMAGE_REF__|ghcr.io/${vendor}/${repo_name}/${name}:${tag}|" disk_config/iso.toml.in > "${out}"
     fi
     echo "Rendered ${out}"
 
@@ -403,7 +404,7 @@ rebuild-qcow2 $image $tag=default_tag: (_disk-config image) && (_rebuild-bib ("l
 rebuild-iso $image $tag=default_tag: (_iso-config image tag) && (_rebuild-bib ("localhost/" + image) tag "iso" ("_build_iso-" + image + ".toml"))
 
 # Builds the way Bazzite builds its own ISOs (live_iso/UPSTREAM.md), with rootless podman: no
-# sudo. Installs the published image ghcr.io/<owner>/<image>:<tag>, after checking its signature
+# sudo. Installs the published image ghcr.io/<owner>/multiclaw/<image>:<tag>, after checking its signature
 # with keys/cosign.pub. Needs about 50 GB free and takes an hour or more. Checks out the
 # live_iso/ submodules (Bazzite and Titanoboa, ~140 MB) if they aren't already.
 # Output: output/<image>/live-iso/<image>-live.iso, its .sha256, build-info.txt and build.log.
@@ -448,7 +449,7 @@ build-live-iso $image $tag=default_tag:
         exit 1
     fi
     owner="${owner,,}"
-    payload="ghcr.io/${owner}/${name}:${tag}"
+    payload="ghcr.io/${owner}/${repo_name}/${name}:${tag}"
 
     # The live session: stock Bazzite's desktop image, as on Bazzite's own ISOs
     base="${LIVE_ISO_BASE:-ghcr.io/ublue-os/bazzite:stable}"
