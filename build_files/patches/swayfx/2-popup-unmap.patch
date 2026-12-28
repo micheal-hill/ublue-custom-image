@@ -1,0 +1,39 @@
+commit a4e186d85f7205fe8033624aeeb5e640651c051d
+Author: Tudor Brindus <me@tbrindus.ca>
+Date:   Sun Dec 6 08:26:36 2026 -0500
+
+    input/text_input: reinitialize popup unmap link after removing it
+    
+    Sway can crash when an input-method popup's focus moves to a surface
+    that isn't a view, such as a `wl_surface` whose layer surface was
+    destroyed. `input_popup_set_focus` removes its unmap listener's link
+    first, then returned early for such a surface without reinitializing
+    it. The next `wl_list_remove` on the link segfaulted.
+    
+    The link is now reinitialized right after it is removed, which keeps
+    it valid on every return path and replaces the per-return
+    `wl_list_init` calls.
+
+diff --git a/sway/input/text_input.c b/sway/input/text_input.c
+index c2c4a51..f202e87 100644
+--- a/sway/input/text_input.c
++++ b/sway/input/text_input.c
+@@ -368,9 +368,9 @@ static void relay_handle_text_input(struct wl_listener *listener,
+ static void input_popup_set_focus(struct sway_input_popup *popup,
+ 		struct wlr_surface *surface) {
+ 	wl_list_remove(&popup->focused_surface_unmap.link);
++	wl_list_init(&popup->focused_surface_unmap.link);
+ 
+ 	if (!popup->scene_tree) {
+-		wl_list_init(&popup->focused_surface_unmap.link);
+ 		return;
+ 	}
+ 
+@@ -381,7 +381,6 @@ static void input_popup_set_focus(struct sway_input_popup *popup,
+ 	}
+ 
+ 	if (surface == NULL) {
+-		wl_list_init(&popup->focused_surface_unmap.link);
+ 		wlr_scene_node_set_enabled(&popup->scene_tree->node, false);
+ 		return;
+ 	}
