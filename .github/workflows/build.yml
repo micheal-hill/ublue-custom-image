@@ -6,7 +6,8 @@ on:
       - main
   schedule:
     # 12:24 UTC every day, after Fedora's base image is rebuilt (about 11:30 UTC). GitHub starts
-    # it up to 5 hours late, so this is early enough for the servers' nightly update (19:30 UTC).
+    # it hours late: usually 3 to 8, sometimes more than 12. Within 7 hours it's done before the
+    # servers' nightly update (19:30 UTC); otherwise they get the new image a night later.
     - cron: '24 12 * * *'
   push:
     branches:
