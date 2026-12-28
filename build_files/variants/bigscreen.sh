@@ -46,6 +46,12 @@ replace /usr/share/steamos-manager/platform.toml 'desktop = "plasma.desktop"' "d
 replace /usr/libexec/os-session-select 'desktop_session="plasma.desktop"' "desktop_session=\"${SESSION}\""
 # boot-time autologin when /etc/bazzite/desktop_autologin exists (shipped in system_files/bigscreen)
 replace /usr/libexec/bazzite-autologin 'SESSION="plasma.desktop"' "SESSION=\"${SESSION}\""
+# At every boot, hardware setup deletes the autologin settings that bazzite-autologin writes if
+# "deck" isn't in the image name. Check for bazzite-autologin itself instead. (With "deck" in our
+# name, bazzite-user-setup would set the desktop session back to plasma.desktop.)
+# shellcheck disable=SC2016 # literal text of the script, not our variables
+replace /usr/libexec/bazzite-hardware-setup 'if [[ "$IMAGE_NAME" != *deck* && "$IMAGE_NAME" != *dx* ]]; then' \
+	'if [[ ! -f /usr/libexec/bazzite-autologin ]]; then'
 
 # Bigscreen's Steam tile goes to Gaming Mode instead of the desktop client
 replace /usr/share/applications/steam.desktop 'Exec=/usr/bin/bazzite-steam %U' 'Exec=steamosctl switch-to-game-mode'
