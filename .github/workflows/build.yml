@@ -5,7 +5,10 @@ on:
     branches:
       - main
   schedule:
-    - cron: '24 18 * * *'  # 18:24 UTC everyday
+    # 12:24 UTC every day, after Fedora's base image is rebuilt (about 11:30 UTC). GitHub starts
+    # it hours late: usually 3 to 8, sometimes more than 12. Within 7 hours it's done before the
+    # servers' nightly update (19:30 UTC); otherwise they get the new image a night later.
+    - cron: '24 12 * * *'
   push:
     branches:
       - main
@@ -42,7 +45,8 @@ jobs:
   build_push:
     name: Build and push ${{ matrix.name }}
     needs: matrix
-    runs-on: ubuntu-26.04
+    # images.json "runner" picks the runner (e.g. ubuntu-26.04-arm for aarch64 images)
+    runs-on: ${{ matrix.runner || 'ubuntu-26.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -95,6 +99,9 @@ jobs:
           echo "IMAGE_REGISTRY=${IMAGE_REGISTRY,,}" >> "$GITHUB_ENV"
           echo "IMAGE_NAME=${IMAGE_NAME,,}" >> "$GITHUB_ENV"
 
+      - name: Disk space before build
+        run: df -h / /mnt 2>/dev/null || df -h /
+
       # This actually builds the container image
       - name: Build Image
         id: build-image
@@ -103,7 +110,8 @@ jobs:
             "${IMAGE_NAME}" \
             "${DEFAULT_TAG}"
 
-      # Needed on every build: the rechunk step checks the chunkah image's signature.
+      # Needed on every build: the next two steps check the published image's and the chunkah
+      # image's signatures.
       # Signing our image (below) still only happens on the default branch.
       - name: Install Cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -111,11 +119,33 @@ jobs:
           # be careful when upgrading major versions
           cosign-release: 'v3.1.4'
 
+      # The daily build usually finds nothing new, but every build has a new digest, which
+      # servers would install and reboot for. So main only publishes when the contents differ
+      # from the published image, or that is a week old (see needs-publish in the Justfile).
+      # A run started by hand always publishes; pull requests always do the rechunk, as a test.
+      - name: Check for changes
+        id: changes
+        env:
+          MAY_SKIP: ${{ github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+        run: |
+          set -euo pipefail
+          fingerprint=$(just fingerprint "${IMAGE_NAME}" "${DEFAULT_TAG}")
+          publish=true
+          if [[ "${MAY_SKIP}" == "true" ]]; then
+            publish=$(just needs-publish "${IMAGE_REGISTRY}/${IMAGE_NAME}:${DEFAULT_TAG}" "${fingerprint}")
+          fi
+          echo "fingerprint=${fingerprint}, publish=${publish}"
+          echo "fingerprint=${fingerprint}" >> "$GITHUB_OUTPUT"
+          echo "publish=${publish}" >> "$GITHUB_OUTPUT"
+
       # Split the image into layers for smaller delta updates. chunkah
       # (https://github.com/coreos/chunkah) keeps the image's labels; the template's
       # rpm-ostree rechunker (just ostree-rechunk) drops them.
       - name: Rechunk with chunkah
         id: rechunk
+        if: steps.changes.outputs.publish == 'true'
+        env:
+          FINGERPRINT: ${{ steps.changes.outputs.fingerprint }}
         run: |
           cosign verify \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
@@ -123,10 +153,15 @@ jobs:
             "$(just --evaluate chunkah_image)" > /dev/null
           just rechunk \
             "${IMAGE_NAME}" \
-            "${DEFAULT_TAG}"
+            "${DEFAULT_TAG}" \
+            "${FINGERPRINT}"
+
+      - name: Disk space after rechunk
+        run: df -h / /mnt 2>/dev/null || df -h /
 
       - name: Generate Build Tags
         id: gen-build-tags
+        if: steps.changes.outputs.publish == 'true'
         run: |
           alias_tags="$(just generate-build-tags \
                         "${IMAGE_NAME}" \
@@ -138,6 +173,7 @@ jobs:
 
       - name: Tag Image
         id: tag-images
+        if: steps.changes.outputs.publish == 'true'
         env:
           ALIAS_TAGS: ${{ steps.gen-build-tags.outputs.alias_tags }}
         run: |
@@ -150,14 +186,14 @@ jobs:
       # They also check if the runner is on the default branch so that things like the merge queue (if you enable it), are going to work
       - name: Login to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.changes.outputs.publish == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push To GHCR
-        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.changes.outputs.publish == 'true'
         id: push-image
         env:
           ALIAS_TAGS: ${{ steps.gen-build-tags.outputs.alias_tags }}
@@ -178,7 +214,7 @@ jobs:
       # (Cosign is installed before the rechunk step.)
       - name: Sign container image
         id: sign-image
-        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.changes.outputs.publish == 'true'
         env:
           COSIGN_EXPERIMENTAL: false
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}

@@ -1,14 +1,18 @@
 # multiclaw
 
-Two custom [Bazzite](https://bazzite.gg) images built from one repo with the
-[Universal Blue image-template](https://github.com/ublue-os/image-template):
+Custom bootc images built from one repo with the
+[Universal Blue image-template](https://github.com/ublue-os/image-template): two
+[Bazzite](https://bazzite.gg) desktops and two headless Fedora servers.
 
 | Image | Variant | Base image | Meant for |
 |---|---|---|---|
 | `portable-nvidia` | SwayFX desktop with the Noctalia shell. KDE Plasma stays as a fallback session. Adds the `nix` feature | `ghcr.io/ublue-os/bazzite-nvidia:stable` (NVIDIA LTS 580 driver) | Desktop/laptop with an older NVIDIA GPU (tested target: Dell Precision 5510, Quadro M1000M) |
 | `htpc` | KDE Plasma Bigscreen TV interface, with Steam Gaming Mode one step away | `ghcr.io/ublue-os/bazzite-deck:stable` (AMD/Intel) | Living-room HTPC |
+| `iot-pi` | Headless server (`server` variant) plus the `pi5` feature; **aarch64**, built on an arm runner | `quay.io/fedora/fedora-bootc:45` | Raspberry Pi 5 running podman/quadlet services |
+| `iot-amd64` | Headless server (`server` variant) plus the `nuc` feature | `quay.io/fedora/fedora-bootc:45` | Intel NUC on bare metal, running podman/quadlet services |
 
-The research behind the design is in [discovery-docs/bazzite-custom-images/](discovery-docs/bazzite-custom-images/).
+The research behind the design is in [discovery-docs/bazzite-custom-images/](discovery-docs/bazzite-custom-images/)
+and, for the Pi 5, [discovery-docs/raspberry-pi-5-bootc/](discovery-docs/raspberry-pi-5-bootc/).
 
 ## How it works
 
@@ -27,9 +31,11 @@ images.json ──► just build <image> ──► Containerfile (BASE_IMAGE, VA
   of the variant's packages. Variant scripts never branch on GPU. They check that the base has what
   they need (for example, Bigscreen needs a deck base with `steamosctl`) and fail the build clearly
   if it doesn't.
-- **Features** are optional add-ons that don't depend on the desktop, listed in an entry's
-  `"features"` array. The only one so far is `nix`.
-- CI builds one job per `images.json` entry (see `.github/workflows/build.yml`).
+- **Features** are optional add-ons listed in an entry's `"features"` array: `nix` for the
+  desktops, and hardware support (`pi5`, `nuc`) for the servers.
+- CI builds one job per `images.json` entry (see `.github/workflows/build.yml`), on the entry's
+  `"runner"` if it has one (default `ubuntu-26.04`). An entry's `"arch"` (default `x86_64`) must
+  match the host `just build` runs on.
 
 ### Adding an image
 
@@ -196,6 +202,76 @@ manager in multi-user daemon mode, for user environments with home-manager, deve
   update home-manager afterwards.
 - **Distrobox:** containers only see the store if they are created with `--volume /nix:/nix:ro`.
 
+## Server images (Raspberry Pi 5, Intel NUC)
+
+**`server` variant** ([build_files/variants/server.sh](build_files/variants/server.sh)) turns a plain
+`fedora-bootc` base into a headless container host. Services run as podman quadlets (`/etc/containers/systemd/`),
+deployed from elsewhere.
+- **Updates:** `bootc-fetch-apply-updates.timer` checks for a new image once a night, between 19:30 and 20:00 UTC, and reboots
+  only if there is one. CI only publishes when something changed, or once a week. A missed window waits for the next night.
+  To give a server its own time, so that two never reboot together, create
+  `/etc/systemd/system/bootc-fetch-apply-updates.timer.d/50-schedule.conf` on it. Image updates keep the file.
+  ```ini
+  [Timer]
+  # The empty line clears the image's own time
+  OnCalendar=
+  OnCalendar=*-*-* 03:00:00 Europe/London
+  RandomizedDelaySec=5min
+  ```
+- **Health checks:** greenboot rolls back a deployment that fails its checks. Fedora's network DNS check is disabled, because it
+  reboot-loops a machine that boots without network. Add checks for your own services under `/etc/greenboot/check/required.d/`.
+- **firewalld** is on, with Fedora's default zone. Open service ports with `firewall-cmd --permanent` on the machine.
+- **Root growth:** the root partition grows into free space on first boot, on bare metal too.
+- **Signing:** `common.sh` sets the container policy to reject by default, plus this repo's key for `ghcr.io/twelvefeets`.
+  Other registries stay open so quadlets can pull, as on Bazzite.
+
+**`pi5` feature** ([build_files/features/pi5.sh](build_files/features/pi5.sh)): the boot chain is Pi firmware → Fedora's
+U-Boot → GRUB → bootc. Its pieces were tested by hand on a Pi 5 first
+([notes/05](discovery-docs/raspberry-pi-5-bootc/notes/05-hardware-validation.md)).
+- `pi5-dtb-sync.service` copies the kernel's device trees to the EFI partition at boot. Without it, U-Boot hands the kernel
+  the firmware's device tree, which leaves out the RP1 chip: no Ethernet, USB or GPIO. The first boot after a kernel
+  update still uses the previous kernel's device tree.
+- `pi5-fan.service` controls the fan from the CPU temperature, because the upstream device tree has no fan node. If it stops,
+  the fan runs at full speed.
+- Pi firmware, U-Boot and Wi-Fi packages. The boot-partition files are staged in `/usr/lib/pi5-boot/` for building disk
+  images later. bootc never updates a running Pi's boot partition.
+- A serial console on the debug connector (`ttyAMA10`) via `kargs.d`.
+- **Per device, not in the image:** the Wi-Fi connection, and a pinned Wi-Fi MAC. With the kernel's device tree, the Wi-Fi
+  chip otherwise gets a random MAC on every boot. For example, in `/etc/NetworkManager/conf.d/`:
+  ```ini
+  [connection-pi5-wifi-mac]
+  match-device=driver:brcmfmac
+  wifi.cloned-mac-address=<the board's Wi-Fi MAC: Ethernet MAC + 1>
+  ```
+
+**`nuc` feature** ([build_files/features/nuc.sh](build_files/features/nuc.sh)) only checks that the base has Intel
+microcode and firmware. Add packages once `lspci -nn` on the NUC shows a need (e.g. Wi-Fi).
+
+**Building:** `just build iot-amd64` works on an x86_64 host. `iot-pi` is aarch64, so `just build` refuses it on x86
+and CI builds it on `ubuntu-26.04-arm` (the `runner` field in `images.json`).
+
+**Install on the Pi** (from Fedora IoT 45, which already has a working boot partition):
+1. Flash the [Fedora IoT 45 aarch64 raw image](https://dl.fedoraproject.org/pub/alt/iot/45/IoT/aarch64/images/), for example
+   with `arm-image-installer --target=none --addkey=<your .pub>`. On first boot, copy the kernel's device tree to the EFI
+   partition by hand for Ethernet (or use Wi-Fi), as in notes/05.
+2. Switch, reboot, then switch again with signature checks on:
+   ```bash
+   sudo bootc switch ghcr.io/twelvefeets/multiclaw/iot-pi:latest
+   ```
+   ```bash
+   sudo bootc switch --enforce-container-sigpolicy ghcr.io/twelvefeets/multiclaw/iot-pi:latest
+   ```
+3. Remove any hand-installed copies of the image's fixes, because units in `/etc` override the image's:
+   `/etc/systemd/system/pi5-dtb-sync.service`, `/etc/systemd/system/pi5-fan.service`, `/usr/local/sbin/pi5-fan`,
+   `/etc/firmware/`, and the `firmware_class.path=` kernel argument (`sudo rpm-ostree kargs --delete=...`). Check
+   `rpm-ostree kargs` for `console=` arguments that are now listed twice.
+
+**Install on the NUC** (replaces whatever is on it):
+```bash
+GITHUB_REPOSITORY_OWNER=twelvefeets just build-iso iot-amd64
+```
+Boot the ISO from USB and install. Then run the enforced `bootc switch` (step 2 above, with `iot-amd64`) after the first update.
+
 ## Testing in a VM (virt-manager)
 
 bootc-image-builder turns a locally built image (from `just build <image>`) into a VM disk or an
@@ -266,9 +342,13 @@ just vm portable-nvidia
 **CI** ([.github/workflows/build.yml](.github/workflows/build.yml)) builds every `images.json` entry
 in its own job.
 - **When it runs:** on each push to `main` (but not for changes only to READMEs or
-  `discovery-docs/`), every day at 18:24 UTC to pick up Bazzite updates, and on demand from
+  `discovery-docs/`), every day at 12:24 UTC (GitHub often starts it 3 to 8 hours late, sometimes more than 12) to pick up base image updates, and on demand from
   *Actions → Build container image → Run workflow*. Pull requests are built but never published.
-- **On `main`, each image is:**
+- **Unchanged images aren't published.** CI compares each build's fingerprint (`just fingerprint`: package versions,
+  the base's version, and this repo's files for that image) with the published image's. If they match, it stops there, so
+  machines don't download and reboot for nothing. It still publishes when the published image is about a week old, isn't
+  signed correctly, or the run was started by hand.
+- **On `main`, each changed image is:**
   - rechunked for smaller updates with [chunkah](https://github.com/coreos/chunkah), after CI checks
     the chunkah image's signature. Unlike the template's rpm-ostree rechunker, chunkah keeps the
     image's labels (version, source commit, description), so `bootc status` shows the version;

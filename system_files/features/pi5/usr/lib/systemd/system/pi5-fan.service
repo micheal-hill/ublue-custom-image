@@ -1,0 +1,12 @@
+[Unit]
+Description=Temperature-controlled Raspberry Pi 5 fan (RP1 PWM; the upstream DT has no pwm-fan)
+
+[Service]
+ExecStart=/usr/libexec/pi5-fan
+# Disabling the PWM leaves the pin low, i.e. full speed, whatever made the service stop.
+ExecStopPost=/usr/libexec/pi5-fan stop
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

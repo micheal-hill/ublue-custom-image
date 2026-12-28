@@ -13,5 +13,26 @@
     "base": "ghcr.io/ublue-os/bazzite-deck:stable",
     "variant": "bigscreen",
     "description": "Bazzite HTPC with KDE Plasma Bigscreen as the desktop-mode session"
+  },
+  {
+    "name": "iot-pi",
+    "base": "quay.io/fedora/fedora-bootc:45",
+    "variant": "server",
+    "features": [
+      "pi5"
+    ],
+    "arch": "aarch64",
+    "runner": "ubuntu-26.04-arm",
+    "description": "Headless Fedora bootc server (podman/quadlet) for the Raspberry Pi 5"
+  },
+  {
+    "name": "iot-amd64",
+    "base": "quay.io/fedora/fedora-bootc:45",
+    "variant": "server",
+    "features": [
+      "nuc"
+    ],
+    "arch": "x86_64",
+    "description": "Headless Fedora bootc server (podman/quadlet) for an Intel NUC"
   }
 ]

@@ -1,0 +1,4 @@
+# Serial console on the Pi 5's 3-pin debug connector (ttyAMA10), plus the screen.
+# earlycon catches panics before the console driver is up.
+kargs = ["earlycon", "console=tty0", "console=ttyAMA10,115200"]
+match-architectures = ["aarch64"]
