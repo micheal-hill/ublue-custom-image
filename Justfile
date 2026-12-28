@@ -126,7 +126,6 @@ build $target_image $tag=default_tag:
     BUILD_ARGS+=("--build-arg" "IMAGE_NAME=${name}")
     BUILD_ARGS+=("--build-arg" "IMAGE_VENDOR=${vendor}")
     BUILD_ARGS+=("--build-arg" "IMAGE_REPO=${repo_name}")
-    BUILD_ARGS+=("--build-arg" "BAZZITE_NAME=$(jq -r '.bazzite_name // .name' <<< "${entry}")")
 
     LABELS=()
     if [[ -z "$(git status -s)" ]]; then

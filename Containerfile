@@ -30,8 +30,6 @@ ARG FEATURES=""
 ARG IMAGE_NAME
 ARG IMAGE_VENDOR=localhost
 ARG IMAGE_REPO
-# The name Bazzite's own scripts see. See build_files/common.sh
-ARG BAZZITE_NAME
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=bind,from=patched,source=/out,target=/patched \

@@ -1,7 +1,6 @@
 [
   {
-    "name": "portable",
-    "bazzite_name": "bazzite-swayfx-nvidia",
+    "name": "portable-nvidia",
     "base": "ghcr.io/ublue-os/bazzite-nvidia:stable",
     "variant": "swayfx",
     "features": [
@@ -11,7 +10,6 @@
   },
   {
     "name": "htpc",
-    "bazzite_name": "bazzite-bigscreen",
     "base": "ghcr.io/ublue-os/bazzite-deck:stable",
     "variant": "bigscreen",
     "description": "Bazzite HTPC with KDE Plasma Bigscreen as the desktop-mode session"

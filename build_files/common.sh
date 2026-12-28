@@ -6,11 +6,10 @@ set -xeuo pipefail
 # --- Image identity ---------------------------------------------------------
 # Bazzite's tooling (ujust, brh rebase helpers) reads image-info.json. Point it
 # at this image, but keep "base-image-name" (kinoite) so Bazzite's KDE-specific
-# branches keep working. Bazzite looks for "nvidia" and "deck" in "image-name", so that gets
-# the image's bazzite_name from images.json.
+# branches keep working. Bazzite's scripts also look for "nvidia" and "deck" in "image-name".
 IMAGE_INFO=/usr/share/ublue-os/image-info.json
 IMAGE_REF="ostree-image-signed:docker://ghcr.io/${IMAGE_VENDOR}/${IMAGE_REPO}/${IMAGE_NAME}"
-info=$(jq --arg name "${BAZZITE_NAME}" --arg vendor "${IMAGE_VENDOR}" --arg ref "${IMAGE_REF}" \
+info=$(jq --arg name "${IMAGE_NAME}" --arg vendor "${IMAGE_VENDOR}" --arg ref "${IMAGE_REF}" \
 	'."image-name" = $name | ."image-vendor" = $vendor | ."image-ref" = $ref' "${IMAGE_INFO}")
 printf '%s\n' "${info}" >"${IMAGE_INFO}"
 
