@@ -269,20 +269,20 @@ in its own job.
   - rechunked for smaller updates with [chunkah](https://github.com/coreos/chunkah), after CI checks
     the chunkah image's signature. Unlike the template's rpm-ostree rechunker, chunkah keeps the
     image's labels (version, source commit, description), so `bootc status` shows the version;
-  - pushed to `ghcr.io/micheal-hill/<image>` with the tags `latest`, `latest-<date>`, `<date>`, and
+  - pushed to `ghcr.io/twelvefeets/<image>` with the tags `latest`, `latest-<date>`, `<date>`, and
     variants with the commit SHA;
   - signed with cosign. The private key is the `SIGNING_SECRET` secret of the `publish`
     environment, which only the `main` branch can use, so pull requests and other branches build
     without it. The public key is [keys/cosign.pub](keys/cosign.pub).
 - **Images built in CI trust that key for updates.** `common.sh` installs it with a
-  `sigstoreSigned` policy for `ghcr.io/micheal-hill`. Local builds (vendor `localhost`) skip this.
-- **After the first run:** open each package under the GitHub profile's *Packages* tab. If its
+  `sigstoreSigned` policy for `ghcr.io/twelvefeets`. Local builds (vendor `localhost`) skip this.
+- **After the first run:** open each package under the GitHub organisation's *Packages* tab. If its
   visibility is *Private*, change it to *Public* in *Package settings*, so machines can pull it
   without logging in.
 
 **Check a published image's signature:**
 ```bash
-cosign verify --key keys/cosign.pub ghcr.io/micheal-hill/bazzite-swayfx-nvidia:latest
+cosign verify --key keys/cosign.pub ghcr.io/twelvefeets/bazzite-swayfx-nvidia:latest
 ```
 
 **Install on a machine** (not yet tested on hardware):
@@ -292,19 +292,19 @@ cosign verify --key keys/cosign.pub ghcr.io/micheal-hill/bazzite-swayfx-nvidia:l
 2. Switch to this image and reboot. Stock Bazzite doesn't know this repo's key yet, so this first
    switch can't check the signature:
    ```bash
-   sudo bootc switch ghcr.io/micheal-hill/bazzite-swayfx-nvidia:latest
+   sudo bootc switch ghcr.io/twelvefeets/bazzite-swayfx-nvidia:latest
    ```
 3. Once booted into it, switch again with signature checks on. Every later update is then
    verified:
    ```bash
-   sudo bootc switch --enforce-container-sigpolicy ghcr.io/micheal-hill/bazzite-swayfx-nvidia:latest
+   sudo bootc switch --enforce-container-sigpolicy ghcr.io/twelvefeets/bazzite-swayfx-nvidia:latest
    ```
 4. `bootc status` should show the image. Updates then arrive through Bazzite's usual update
    service, or with `ujust update`.
 
 **Alternatively, build an installer** that switches to the published image after installing:
 ```bash
-GITHUB_REPOSITORY_OWNER=micheal-hill just build-iso bazzite-swayfx-nvidia
+GITHUB_REPOSITORY_OWNER=twelvefeets just build-iso bazzite-swayfx-nvidia
 ```
 Without that variable, `build-iso` makes a local test installer that stays on the image it was
 built from. With it, run step 3 after the first update has installed the published image. For a
@@ -337,7 +337,7 @@ just build-live-iso bazzite-swayfx-nvidia
 **What's on the stick:**
 - The live session is stock Bazzite's KDE desktop, not this image. It's for installing and
   troubleshooting, not for trying SwayFX.
-- The installer is Anaconda. It installs `ghcr.io/micheal-hill/<image>:latest` from a copy on the
+- The installer is Anaconda. It installs `ghcr.io/twelvefeets/<image>:latest` from a copy on the
   stick, so installing needs no network.
 - The build only accepts that copy if it's signed with [keys/cosign.pub](keys/cosign.pub).
 - After installing, the system already checks signatures on updates, so the two `bootc switch`
@@ -360,7 +360,7 @@ sudo dd if=output/bazzite-swayfx-nvidia/live-iso/bazzite-swayfx-nvidia-live.iso 
    whole install. It isn't stuck.
 3. With Secure Boot on, the first reboot shows a blue MokManager screen. Choose *Enroll MOK* and
    enter the password `universalblue` to trust Universal Blue's kernel key.
-4. `bootc status` should then show the signed `ghcr.io/micheal-hill/<image>:latest`.
+4. `bootc status` should then show the signed `ghcr.io/twelvefeets/<image>:latest`.
 
 **Reproducing a build:**
 - `build-info.txt` records what went in.
