@@ -219,7 +219,7 @@ deployed from elsewhere.
   reboot-loops a machine that boots without network. Add checks for your own services under `/etc/greenboot/check/required.d/`.
 - **firewalld** is on, with Fedora's default zone. Open service ports with `firewall-cmd --permanent` on the machine.
 - **Root growth:** the root partition grows into free space on first boot, on bare metal too.
-- **Signing:** `common.sh` sets the container policy to reject by default, plus this repo's key for `ghcr.io/micheal-hill`.
+- **Signing:** `common.sh` sets the container policy to reject by default, plus this repo's key for `ghcr.io/twelvefeets`.
   Other registries stay open so quadlets can pull, as on Bazzite.
 
 **`pi5` feature** ([build_files/features/pi5.sh](build_files/features/pi5.sh)): the boot chain is Pi firmware → Fedora's
@@ -253,10 +253,10 @@ and CI builds it on `ubuntu-26.04-arm` (the `runner` field in `images.json`).
    partition by hand for Ethernet (or use Wi-Fi), as in notes/05.
 2. Switch, reboot, then switch again with signature checks on:
    ```bash
-   sudo bootc switch ghcr.io/micheal-hill/pi5-server:latest
+   sudo bootc switch ghcr.io/twelvefeets/pi5-server:latest
    ```
    ```bash
-   sudo bootc switch --enforce-container-sigpolicy ghcr.io/micheal-hill/pi5-server:latest
+   sudo bootc switch --enforce-container-sigpolicy ghcr.io/twelvefeets/pi5-server:latest
    ```
 3. Remove any hand-installed copies of the image's fixes, because units in `/etc` override the image's:
    `/etc/systemd/system/pi5-dtb-sync.service`, `/etc/systemd/system/pi5-fan.service`, `/usr/local/sbin/pi5-fan`,
@@ -265,7 +265,7 @@ and CI builds it on `ubuntu-26.04-arm` (the `runner` field in `images.json`).
 
 **Install on the NUC** (replaces whatever is on it):
 ```bash
-GITHUB_REPOSITORY_OWNER=micheal-hill just build-iso nuc-server
+GITHUB_REPOSITORY_OWNER=twelvefeets just build-iso nuc-server
 ```
 Boot the ISO from USB and install. Then run the enforced `bootc switch` (step 2 above, with `nuc-server`) after the first update.
 
@@ -349,20 +349,20 @@ in its own job.
   - rechunked for smaller updates with [chunkah](https://github.com/coreos/chunkah), after CI checks
     the chunkah image's signature. Unlike the template's rpm-ostree rechunker, chunkah keeps the
     image's labels (version, source commit, description), so `bootc status` shows the version;
-  - pushed to `ghcr.io/micheal-hill/<image>` with the tags `latest`, `latest-<date>`, `<date>`, and
+  - pushed to `ghcr.io/twelvefeets/<image>` with the tags `latest`, `latest-<date>`, `<date>`, and
     variants with the commit SHA;
   - signed with cosign. The private key is the `SIGNING_SECRET` secret of the `publish`
     environment, which only the `main` branch can use, so pull requests and other branches build
     without it. The public key is [keys/cosign.pub](keys/cosign.pub).
 - **Images built in CI trust that key for updates.** `common.sh` installs it with a
-  `sigstoreSigned` policy for `ghcr.io/micheal-hill`. Local builds (vendor `localhost`) skip this.
-- **After the first run:** open each package under the GitHub profile's *Packages* tab. If its
+  `sigstoreSigned` policy for `ghcr.io/twelvefeets`. Local builds (vendor `localhost`) skip this.
+- **After the first run:** open each package under the GitHub organisation's *Packages* tab. If its
   visibility is *Private*, change it to *Public* in *Package settings*, so machines can pull it
   without logging in.
 
 **Check a published image's signature:**
 ```bash
-cosign verify --key keys/cosign.pub ghcr.io/micheal-hill/bazzite-swayfx-nvidia:latest
+cosign verify --key keys/cosign.pub ghcr.io/twelvefeets/bazzite-swayfx-nvidia:latest
 ```
 
 **Install on a machine** (not yet tested on hardware):
@@ -372,19 +372,19 @@ cosign verify --key keys/cosign.pub ghcr.io/micheal-hill/bazzite-swayfx-nvidia:l
 2. Switch to this image and reboot. Stock Bazzite doesn't know this repo's key yet, so this first
    switch can't check the signature:
    ```bash
-   sudo bootc switch ghcr.io/micheal-hill/bazzite-swayfx-nvidia:latest
+   sudo bootc switch ghcr.io/twelvefeets/bazzite-swayfx-nvidia:latest
    ```
 3. Once booted into it, switch again with signature checks on. Every later update is then
    verified:
    ```bash
-   sudo bootc switch --enforce-container-sigpolicy ghcr.io/micheal-hill/bazzite-swayfx-nvidia:latest
+   sudo bootc switch --enforce-container-sigpolicy ghcr.io/twelvefeets/bazzite-swayfx-nvidia:latest
    ```
 4. `bootc status` should show the image. Updates then arrive through Bazzite's usual update
    service, or with `ujust update`.
 
 **Alternatively, build an installer** that switches to the published image after installing:
 ```bash
-GITHUB_REPOSITORY_OWNER=micheal-hill just build-iso bazzite-swayfx-nvidia
+GITHUB_REPOSITORY_OWNER=twelvefeets just build-iso bazzite-swayfx-nvidia
 ```
 Without that variable, `build-iso` makes a local test installer that stays on the image it was
 built from. With it, run step 3 after the first update has installed the published image. For a
@@ -417,7 +417,7 @@ just build-live-iso bazzite-swayfx-nvidia
 **What's on the stick:**
 - The live session is stock Bazzite's KDE desktop, not this image. It's for installing and
   troubleshooting, not for trying SwayFX.
-- The installer is Anaconda. It installs `ghcr.io/micheal-hill/<image>:latest` from a copy on the
+- The installer is Anaconda. It installs `ghcr.io/twelvefeets/<image>:latest` from a copy on the
   stick, so installing needs no network.
 - The build only accepts that copy if it's signed with [keys/cosign.pub](keys/cosign.pub).
 - After installing, the system already checks signatures on updates, so the two `bootc switch`
@@ -440,7 +440,7 @@ sudo dd if=output/bazzite-swayfx-nvidia/live-iso/bazzite-swayfx-nvidia-live.iso 
    whole install. It isn't stuck.
 3. With Secure Boot on, the first reboot shows a blue MokManager screen. Choose *Enroll MOK* and
    enter the password `universalblue` to trust Universal Blue's kernel key.
-4. `bootc status` should then show the signed `ghcr.io/micheal-hill/<image>:latest`.
+4. `bootc status` should then show the signed `ghcr.io/twelvefeets/<image>:latest`.
 
 **Reproducing a build:**
 - `build-info.txt` records what went in.
