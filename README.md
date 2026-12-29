@@ -356,7 +356,7 @@ just vm portable-nvidia
 in its own job.
 - **When it runs:** on each push to `main` (but not for changes only to READMEs or
   `discovery-docs/`), every day at 12:24 UTC (GitHub often starts it 3 to 8 hours late, sometimes more than 12) to pick up base image updates, and on demand from
-  *Actions → Build container image → Run workflow*. Pull requests are built but never published.
+  *Actions → Build container image → Run workflow*. Pull requests are built but never published, and ones that only change documentation aren't built.
 - **Unchanged images aren't published.** CI compares each build's fingerprint (`just fingerprint`: package versions,
   the base's version, and this repo's files for that image) with the published image's. If they match, it stops there, so
   machines don't download and reboot for nothing. It still publishes when the published image is about a week old, isn't
