@@ -354,9 +354,9 @@ just vm portable-nvidia
 
 **CI** ([.github/workflows/build.yml](.github/workflows/build.yml)) builds every `images.json` entry
 in its own job.
-- **When it runs:** on each push to `main` (but not for changes only to READMEs or
-  `discovery-docs/`), every day at 12:24 UTC (GitHub often starts it 3 to 8 hours late, sometimes more than 12) to pick up base image updates, and on demand from
+- **When it runs:** on each push to `main`, every day at 12:24 UTC (GitHub often starts it 3 to 8 hours late, sometimes more than 12) to pick up base image updates, and on demand from
   *Actions → Build container image → Run workflow*. Pull requests are built but never published.
+  Pushes and pull requests that only change documentation (READMEs, `discovery-docs/`, `live_iso/UPSTREAM.md`) are skipped.
 - **Unchanged images aren't published.** CI compares each build's fingerprint (`just fingerprint`: package versions,
   the base's version, and this repo's files for that image) with the published image's. If they match, it stops there, so
   machines don't download and reboot for nothing. It still publishes when the published image is about a week old, isn't
