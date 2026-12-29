@@ -4,6 +4,11 @@ on:
   pull_request:
     branches:
       - main
+    # Don't build for a pull request that only changes documentation. Keep in step with "push" below.
+    paths-ignore:
+      - '**/README.md'
+      - 'discovery-docs/**'
+      - 'live_iso/UPSTREAM.md'
   schedule:
     # 12:24 UTC every day, after Fedora's base image is rebuilt (about 11:30 UTC). GitHub starts
     # it hours late: usually 3 to 8, sometimes more than 12. Within 7 hours it's done before the
@@ -15,6 +20,7 @@ on:
     paths-ignore:
       - '**/README.md'
       - 'discovery-docs/**'
+      - 'live_iso/UPSTREAM.md'
   workflow_dispatch:
 
 env:
