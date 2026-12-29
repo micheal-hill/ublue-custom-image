@@ -236,6 +236,8 @@ U-Boot → GRUB → bootc. Its pieces were tested by hand on a Pi 5 first
 - Pi firmware, U-Boot and Wi-Fi packages. The boot-partition files are staged in `/usr/lib/pi5-boot/` for building disk
   images later. bootc never updates a running Pi's boot partition.
 - A serial console on the debug connector (`ttyAMA10`) via `kargs.d`.
+- Tools for working on the Pi: `cec-ctl` (from `v4l-utils`), `lsusb`, `git` and `gh`. Add others here rather than with
+  `rpm-ostree install`: bootc can't update a system that has layered packages.
 - **Per device, not in the image:** the Wi-Fi connection, and a pinned Wi-Fi MAC. With the kernel's device tree, the Wi-Fi
   chip otherwise gets a random MAC on every boot. For example, in `/etc/NetworkManager/conf.d/`:
   ```ini

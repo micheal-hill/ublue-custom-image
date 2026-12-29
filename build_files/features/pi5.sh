@@ -15,6 +15,10 @@ fi
 dnf5 -y install bcm283x-firmware bcm2712-firmware bcm283x-overlays uboot-images-armv8 \
 	brcmfmac-firmware NetworkManager-wifi
 
+# Tools the Pi used as layered packages on Fedora IoT, which bootc can't update with: cec-ctl
+# (v4l-utils) and lsusb (usbutils) for its hardware, git and gh for deploying from a checkout on it.
+dnf5 -y install git gh usbutils v4l-utils
+
 # These packages install the boot partition's files under /boot/efi, which bootc never
 # deploys: the ESP of a running Pi keeps what it was flashed with. Stage them in /usr
 # (with U-Boot under the name config.txt loads) for building disk images later, and
